@@ -1,0 +1,5 @@
+bin/
+*.lnk
+title.txt
+*.exe
+.vs/
