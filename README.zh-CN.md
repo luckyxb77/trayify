@@ -1,32 +1,26 @@
-# Trayify
+﻿# Trayify
 
-**让 Edge 网页应用收进 Windows 系统托盘。** · [English](README.md)
+**用一个窗口管理多个 Edge 网页应用的托盘和开机自启。** · [English](README.md)
 
-点击窗口右上角的 **×** 收起应用，双击托盘图标恢复。Trayify 最初用于 Teams 网页版，也适用于窗口标题固定且唯一的其他 Edge 网页应用。
+[下载 Trayify.exe](https://github.com/luckyxb77/trayify/releases/latest/download/Trayify.exe)
 
-## 安装
+## 快速上手
 
-需要 64 位 Windows 10（1703 或更新版本）或 Windows 11、Microsoft Edge 和 .NET Framework 4.8。先在 Edge 中把网站安装为应用并创建桌面快捷方式。打开应用，记下完整窗口标题。
+1. 把 EXE 放到固定目录，双击打开。需要 64 位 Windows 10（1703 或更新版本）或 Windows 11、Microsoft Edge 和 .NET Framework 4.8。
+2. 程序会扫描各个 Edge 配置下已安装的网页应用图标。找不到时，点「添加快捷方式」，选择 Edge 创建的应用原始快捷方式。导入后会自动开始托管。
+3. 开启「关闭到托盘」。点击应用窗口右上角的 × 收起，双击托盘图标恢复。点「打开」可启动或恢复应用。
+4. 按需开启「开机自启」。请关闭同一应用的其他自启项。登录时 Edge 窗口可能短暂出现。
 
-在项目目录打开 PowerShell，把示例中的快捷方式和窗口标题替换成实际名称。
+关掉管理窗口后，托盘程序会继续运行。关闭「关闭到托盘」会恢复应用窗口、停止托管并移除对应自启项。未开启自启时，下次登录可从管理窗口点「打开」重新启动托管。
 
-```powershell
-$desktop = [Environment]::GetFolderPath('Desktop')
-.\setup.ps1 -Shortcut "$desktop\我的应用.lnk" -Title "我的应用"
-```
+## 兼容性
 
-双击桌面的 **Trayify - 我的应用** 启动。原快捷方式会保留。安装时添加 `-StartAtLogin` 可在登录后自动收起应用，Edge 启动时窗口可能短暂出现。请避免同一应用重复自启。
+窗口标题需要与应用名完全一致，并保持固定、唯一。多个窗口重名、标题动态变化或 Edge 标题栏更新时可能匹配失败。Trayify 会在关闭按钮上方显示收起按钮，Alt+F4 仍可关闭应用。也可以通过托盘右键菜单收起窗口。消息提醒取决于网站、Edge 和 Windows 的设置。
 
-添加 `-CheckOnly` 只检查快捷方式和安装位置。单独运行 `.\build.ps1` 可用本机 .NET Framework 编译器构建程序。
+## 构建和卸载
 
-## 操作与限制
+开发者可运行 `.\build.ps1` 构建 `bin\Trayify.exe`。保留的 `setup.ps1` 可单独安装指定标题的旧式托管程序。请避免用两种方式同时管理同一应用。
 
-Trayify 根据完整标题匹配一个 Edge 窗口，通过 Windows UI 自动化定位关闭按钮，再覆盖一个收起按钮。**Alt+F4** 等关闭命令仍可直接关闭网页应用。如果标题栏布局发生变化，可右键托盘图标选择 **Hide to tray**。
-
-选择 **Stop Trayify** 可退出助手并保留应用窗口，选择 **Quit app and Trayify** 会同时请求关闭应用。消息通知取决于 Windows、Edge 和网站设置。
-
-标题频繁变化或多个窗口同名时可能匹配失败。配置保存在 `%LOCALAPPDATA%\Trayify\<快捷方式名称>`，其中的快捷方式和标题请勿公开。
-
-卸载或重新配置前，先退出助手，再删除桌面及 `shell:startup` 中对应的 Trayify 快捷方式和该应用的配置文件夹。
+卸载图形版时，先关闭所有应用的托管开关，退出管理窗口，再删除 EXE 和 `%LOCALAPPDATA%\Trayify\Apps`。这个目录包含本地应用快捷方式和设置，请勿公开。
 
 [MIT 开源许可证](LICENSE)

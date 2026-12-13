@@ -1,34 +1,26 @@
-# Trayify
+﻿# Trayify
 
-**Keep an Edge web app in the Windows system tray.** · [简体中文](README.zh-CN.md)
+**Manage Edge web apps from one Windows window.** · [简体中文](README.zh-CN.md)
 
-Click the window's **×** to hide it. Double-click the tray icon to bring it back. Trayify was built for Teams on the web and can also manage installed Edge apps with a stable, unique window title.
+[Download Trayify.exe](https://github.com/luckyxb77/trayify/releases/latest/download/Trayify.exe)
 
 ## Get started
 
-Use Windows 10 (1703 or newer) or Windows 11, 64-bit, with Microsoft Edge and .NET Framework 4.8. Install the site as an app in Edge and create a desktop shortcut. Open the app once and check the exact window title.
+1. Save the executable in a permanent folder on a 64-bit Windows 10 (1703 or later) or Windows 11 PC with Edge and .NET Framework 4.8. Double-click it.
+2. Find your web app. Trayify checks Edge profiles for installed app icons. If an app is missing, click **Add shortcut** and select its original Edge app shortcut. Adding it also starts tray management.
+3. Enable **Close to tray**. Click the window's **×** to hide it and double-click the tray icon to restore it. **Open** starts or restores the app.
+4. Optionally enable **Start at login**. Disable duplicate startup entries for the same app. Edge can briefly appear before hiding.
 
-From the repository folder in PowerShell, replace the example shortcut and title with yours.
+Closing the manager keeps tray workers running. Turning off **Close to tray** restores the app, stops its worker and removes its Trayify startup entry. When auto-start is off, use **Open** in Trayify to start the worker again.
 
-```powershell
-$desktop = [Environment]::GetFolderPath('Desktop')
-.\setup.ps1 -Shortcut "$desktop\My App.lnk" -Title "My App"
-```
+## Compatibility
 
-Open **Trayify - My App** on the desktop. The original shortcut stays intact. For a quiet start at sign-in, add `-StartAtLogin` during setup and turn off any separate startup entry for the same app. A window may briefly appear while Edge launches.
+Trayify looks for an Edge window whose title exactly matches the app name. Use unique, stable names. Edge updates, changing titles and duplicate windows can prevent matching. The overlay covers the caption close button. Alt+F4 can still close the app. Use **Hide to tray** from the tray menu if needed. Notifications depend on the site, Edge and Windows.
 
-Use `-CheckOnly` to validate the shortcut and destination without installing. Run `.\build.ps1` to compile only. The scripts use the local .NET Framework compiler.
+## Build and remove
 
-## How it works
+Run `.\build.ps1` in PowerShell to build `bin\Trayify.exe`. The optional legacy `setup.ps1` supports a custom title and separate per-app installation. Avoid managing the same app both ways.
 
-Trayify matches a single Edge window by its exact title. It uses Windows UI Automation to locate the caption close button and temporarily covers it with a hide button. **Alt+F4** and other close commands can still close the app. If the button cannot be located, use **Hide to tray** from the tray menu.
-
-Choose **Stop Trayify** to leave the app open or **Quit app and Trayify** to request that the app close as well. Notifications depend on Edge, Windows and the website.
-
-## Limits and removal
-
-Use a unique, stable title for each app. Changing titles, multiple matching windows, or changes to Edge's title bar can prevent reliable matching. The installer copies your original shortcut and saves the title locally under `%LOCALAPPDATA%\Trayify\<shortcut name>`. Keep those files private.
-
-To remove Trayify, stop it, delete the Trayify shortcuts from the desktop and `shell:startup`, and delete the corresponding app folder. To reinstall with a different title, remove the old configuration first.
+To remove the GUI version, turn off all managed apps, close Trayify and remove the executable and `%LOCALAPPDATA%\Trayify\Apps`. This folder contains local app shortcuts and settings. Keep it private.
 
 [MIT license](LICENSE)

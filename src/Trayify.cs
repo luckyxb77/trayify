@@ -10,7 +10,8 @@ using System.Windows.Forms;
 
 class Trayify : ApplicationContext {
     static string Title;
-    static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
+    static string Home = AppDomain.CurrentDomain.BaseDirectory;
+    static EventWaitHandle stop;
     delegate bool Visitor(IntPtr h, IntPtr arg);
     [DllImport("user32.dll")] static extern bool EnumWindows(Visitor v, IntPtr arg);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
@@ -32,7 +33,7 @@ class Trayify : ApplicationContext {
             ShowInTaskbar=false;
             AutoScaleMode=AutoScaleMode.None;
             BackColor=SystemColors.Window;
-            Text="Hide to tray";
+            Text=Manager.T("Hide to tray","收起到托盘");
             MouseEnter+=delegate{BackColor=Color.FromArgb(196,43,28);};
             MouseLeave+=delegate{BackColor=SystemColors.Window;};
         }
@@ -87,9 +88,14 @@ class Trayify : ApplicationContext {
         if(DateTime.UtcNow<nextLaunch)return;
         nextLaunch=DateTime.UtcNow.AddSeconds(30);
         try{Process.Start(new ProcessStartInfo(Path.Combine(Home,"Original.lnk")){UseShellExecute=true});}
-        catch(Exception){icon.ShowBalloonTip(5000,"Trayify","Check the original Edge app shortcut.",ToolTipIcon.Warning);}
+        catch(Exception){icon.ShowBalloonTip(5000,"Trayify",Manager.T("Check the original Edge app shortcut.","请检查 Edge 应用快捷方式。"),ToolTipIcon.Warning);}
     }
     void Tick(){
+        if(stop.WaitOne(0)){
+            if(Match(target))ShowWindowAsync(target,5);
+            ExitThread();
+            return;
+        }
         if(wake.WaitOne(0))Open();
         if(!Match(target)){
             if(close!=null){close.Dispose();close=null;}
@@ -122,7 +128,7 @@ class Trayify : ApplicationContext {
             if(close==null||close.IsDisposed){
                 close=new CloseButton();
                 close.Click+=delegate{HideApp();};
-                tip.SetToolTip(close,"Hide to tray");
+                tip.SetToolTip(close,Manager.T("Hide to tray","收起到托盘"));
             }
             close.Bounds=new Rectangle((int)b.X,(int)b.Y,(int)b.Width,(int)b.Height);
             if(!close.Visible)close.Show(new Owner{Handle=target});
@@ -132,14 +138,14 @@ class Trayify : ApplicationContext {
         quiet=hidden;
         wake=signal;
         var menu=new ContextMenuStrip();
-        menu.Items.Add("Open",null,delegate{Open();});
-        menu.Items.Add("Hide to tray",null,delegate{HideApp();});
+        menu.Items.Add(Manager.T("Open","打开"),null,delegate{Open();});
+        menu.Items.Add(Manager.T("Hide to tray","收起到托盘"),null,delegate{HideApp();});
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Stop Trayify",null,delegate{
+        menu.Items.Add(Manager.T("Stop Trayify","停止托管"),null,delegate{
             if(Match(target))ShowWindowAsync(target,5);
             ExitThread();
         });
-        menu.Items.Add("Quit app and Trayify",null,delegate{
+        menu.Items.Add(Manager.T("Quit app and Trayify","退出应用和 Trayify"),null,delegate{
             timer.Stop();
             if(Match(target)){
                 ShowWindowAsync(target,5);
@@ -148,6 +154,10 @@ class Trayify : ApplicationContext {
             ExitThread();
         });
         icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        try{
+            var info=File.ReadAllLines(Path.Combine(Home,"info.txt"));
+            if(info.Length==5 && File.Exists(info[4]))icon.Icon=new Icon(info[4],32,32);
+        }catch(Exception){}
         icon.Text=Title.Substring(0,Math.Min(63,Title.Length));
         icon.ContextMenuStrip=menu;
         icon.DoubleClick+=delegate{Open();};
@@ -168,23 +178,30 @@ class Trayify : ApplicationContext {
         base.ExitThreadCore();
     }
     [STAThread] static void Main(string[] args){
+        SetProcessDpiAwarenessContext(new IntPtr(-4));
+        if(args.Length==2 && args[0]=="--open" && WebApp.ValidKey(args[1])){
+            var app=WebApp.Scan().Find(a=>a.Key==args[1]);
+            if(app!=null){app.Start();return;}
+        }
+        if(args.Length>=2 && args[0]=="--app" && WebApp.ValidKey(args[1]))
+            Home=Path.Combine(WebApp.Root,args[1]);
+        else if(!File.Exists(Path.Combine(Home,"Original.lnk"))){
+            new Manager().Run();
+            return;
+        }
         string path=Path.Combine(Home,"title.txt");
         Title=File.Exists(path)?File.ReadAllText(path).Trim():"";
         if(Title.Length==0 || Title.Length>=1023 || !File.Exists(Path.Combine(Home,"Original.lnk"))){
-            MessageBox.Show("Use setup.ps1 with your Edge app shortcut first.","Trayify");
+            MessageBox.Show(Manager.T("Enable the app in Trayify first.","请先在 Trayify 中启用此应用。"),"Trayify");
             return;
-        }
-        string key;
-        using(var sha=System.Security.Cryptography.SHA256.Create()){
-            key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(Title)));
         }
         bool first;
         bool hidden=Array.IndexOf(args,"--tray")>=0;
-        using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Trayify."+key,out first)){
+        using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,WebApp.Signal(Title),out first)){
             if(!first){if(!hidden)signal.Set();return;}
-            SetProcessDpiAwarenessContext(new IntPtr(-4));
+            stop=new EventWaitHandle(false,EventResetMode.AutoReset,WebApp.Signal(Title)+".Stop");
             Application.EnableVisualStyles();
-            Application.Run(new Trayify(hidden,signal));
+            using(stop)Application.Run(new Trayify(hidden,signal));
         }
     }
 }
