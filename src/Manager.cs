@@ -48,24 +48,28 @@ class Manager {
     <DockPanel Margin='26,22'>
       <DockPanel DockPanel.Dock='Top' Margin='0,0,0,22'>
         <Button Name='Refresh' DockPanel.Dock='Right' VerticalAlignment='Center'/>
+        <Button Name='Hidden' DockPanel.Dock='Right' Margin='0,0,10,0' VerticalAlignment='Center'/>
         <Button Name='Add' DockPanel.Dock='Right' Margin='0,0,10,0' VerticalAlignment='Center' Background='#144F53' BorderBrush='#144F53' Foreground='White'/>
         <StackPanel><TextBlock Text='Trayify' FontSize='29' FontWeight='Bold'/><TextBlock Name='Summary' Margin='0,4,0,0' Foreground='#536781'/></StackPanel>
       </DockPanel>
       <TextBlock Name='Hint' DockPanel.Dock='Bottom' Margin='0,14,0,0' Foreground='#536781' FontSize='13' TextWrapping='Wrap'/>
       <Grid DockPanel.Dock='Top' Margin='18,0,18,9' TextBlock.Foreground='#536781' TextBlock.FontSize='13'>
-        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='110'/><ColumnDefinition Width='110'/><ColumnDefinition Width='100'/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='110'/><ColumnDefinition Width='110'/><ColumnDefinition Width='130'/></Grid.ColumnDefinitions>
         <TextBlock Name='Apps'/><TextBlock Name='Tray' Grid.Column='1' HorizontalAlignment='Center'/><TextBlock Name='Login' Grid.Column='2' HorizontalAlignment='Center'/>
       </Grid>
       <ScrollViewer VerticalScrollBarVisibility='Auto'><StackPanel Name='Rows'/></ScrollViewer>
     </DockPanel></Window>";
     const string row=@"<Border NS Background='White' BorderBrush='#DFE5EE' BorderThickness='1' Padding='17,16' Margin='0,0,0,9' CornerRadius='11'>
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='110'/><ColumnDefinition Width='110'/><ColumnDefinition Width='100'/></Grid.ColumnDefinitions>
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='110'/><ColumnDefinition Width='110'/><ColumnDefinition Width='130'/></Grid.ColumnDefinitions>
         <DockPanel><Image Name='Logo' Width='36' Height='36' Margin='0,0,13,0'/>
           <StackPanel VerticalAlignment='Center'><TextBlock Name='App' FontWeight='SemiBold' FontSize='15' TextTrimming='CharacterEllipsis'/>
           <TextBlock Name='Detail' Foreground='#586D86' FontSize='12' Margin='0,4,0,0' TextTrimming='CharacterEllipsis'/></StackPanel>
         </DockPanel>
         <ToggleButton Name='On' Grid.Column='1'/><ToggleButton Name='Auto' Grid.Column='2'/>
-        <Button Name='Open' Grid.Column='3' VerticalAlignment='Center' HorizontalAlignment='Right'/>
+        <StackPanel Grid.Column='3' Orientation='Horizontal' VerticalAlignment='Center' HorizontalAlignment='Right'>
+          <Button Name='Open'/>
+          <Button Name='More' Content='⋯' FontSize='17' Padding='9,4' Margin='8,0,0,0'/>
+        </StackPanel>
       </Grid></Border>";
     void Guard(Action action){
         try {action();}catch(Exception e){MessageBox.Show(win,e.Message,"Trayify",MessageBoxButton.OK,MessageBoxImage.Warning);}
@@ -75,6 +79,8 @@ class Manager {
         rows=(StackPanel)win.FindName("Rows");
         status=(TextBlock)win.FindName("Summary");
         var refresh=(Button)win.FindName("Refresh");
+        var hiddenButton=(Button)win.FindName("Hidden");
+        hiddenButton.Click+=delegate{hiddenButton.ContextMenu.IsOpen=true;};
         refresh.Content=T("Refresh","刷新");
         refresh.Click+=delegate{Guard(Refresh);};
         var add=(Button)win.FindName("Add");
@@ -101,17 +107,69 @@ class Manager {
         app.Enable();
         try{app.Start();}catch{app.Disable();throw;}
     }
+    void Rename(WebApp app){
+        var dialog=new Window{Title=T("Edit display name","编辑应用名称"),Owner=win,Width=410,
+            SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var panel=new StackPanel{Margin=new Thickness(20)};
+        dialog.Content=panel;
+        panel.Children.Add(new TextBlock{Text=T("Only the list name changes. Clear to reset.","仅修改列表名称，留空可恢复原名。")});
+        var input=new TextBox{Text=app.DisplayName,MaxLength=80,Padding=new Thickness(7),Margin=new Thickness(0,12,0,16)};
+        panel.Children.Add(input);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+        var save=new Button{Content=T("Save","保存"),Padding=new Thickness(16,5,16,5),IsDefault=true};
+        save.Click+=delegate{dialog.DialogResult=true;};
+        actions.Children.Add(new Button{Content=T("Cancel","取消"),IsCancel=true,Margin=new Thickness(0,0,10,0),Padding=save.Padding});
+        actions.Children.Add(save);
+        panel.Children.Add(actions);
+        dialog.Loaded+=delegate{input.Focus();input.SelectAll();};
+        if(dialog.ShowDialog()==true)app.DisplayName=input.Text;
+    }
+    void Option(ContextMenu menu,string text,Action action){
+        var item=new MenuItem{Header=text};
+        item.Click+=delegate{Guard(action);Guard(Refresh);};
+        menu.Items.Add(item);
+    }
+    void Menu(Button button,ContextMenu menu){
+        button.ContextMenu=menu;
+        menu.PlacementTarget=button;
+        menu.Placement=PlacementMode.Bottom;
+        button.Click+=delegate{button.ContextMenu.IsOpen=true;};
+    }
     void Refresh(){
-        apps=WebApp.Scan();
+        var all=WebApp.Scan();
+        apps=all.Where(a=>!a.Hidden).ToList();
+        var hidden=(Button)win.FindName("Hidden");
+        int count=all.Count-apps.Count;
+        hidden.Content=T("Hidden","已隐藏")+" ("+count+")";
+        hidden.Visibility=count==0?Visibility.Collapsed:Visibility.Visible;
+        var restore=new ContextMenu();
+        foreach(var a in all.Where(x=>x.Hidden))
+            Option(restore,T("Restore ","恢复 ")+a.DisplayName.Replace("_","__")+" · "+a.Profile.Replace("_","__"),a.Restore);
+        hidden.ContextMenu=restore;
+        restore.PlacementTarget=hidden;
+        restore.Placement=PlacementMode.Bottom;
         rows.Children.Clear();
         status.Text=string.Format(T("{0} detected   ·   {1} managed","发现 {0} 个应用   ·   已托管 {1} 个"),apps.Count,apps.Count(a=>a.Enabled));
-        if(apps.Count==0)rows.Children.Add(new TextBlock{Text=T("Install a site as an app in Edge, then refresh or add its shortcut.","先在 Edge 中将网站安装为应用，再刷新列表或添加快捷方式。"),Margin=new Thickness(12,32,0,0),TextWrapping=TextWrapping.Wrap});
+        if(apps.Count==0)rows.Children.Add(new TextBlock{Text=count>0?T("Use Hidden to restore an app.","点击上方「已隐藏」可恢复应用。"):T("Install a site as an app in Edge, then refresh or add its shortcut.","先在 Edge 中将网站安装为应用，再刷新列表或添加快捷方式。"),Margin=new Thickness(12,32,0,0),TextWrapping=TextWrapping.Wrap});
         foreach(var a in apps){
             var card=Parse(row);
             var on=(ToggleButton)card.FindName("On");
             var auto=(ToggleButton)card.FindName("Auto");
             var open=(Button)card.FindName("Open");
-            ((TextBlock)card.FindName("App")).Text=a.Name;
+            string display=a.DisplayName;
+            ((TextBlock)card.FindName("App")).Text=display;
+            var more=(Button)card.FindName("More");
+            Label(more,T("More","更多操作")+" · "+display);
+            var menu=new ContextMenu();
+            Option(menu,T("Edit display name","编辑应用名称"),delegate{Rename(a);});
+            if(a.Enabled)Option(menu,T("Stop managing","取消托管"),a.Disable);
+            menu.Items.Add(new Separator());
+            Option(menu,T("Remove from list","从列表移除"),delegate{
+                string prompt=string.Format(T("Remove {0} from the list? This stops tray management and login startup. The Edge app stays installed. Restore it from Hidden.",
+                    "从列表移除「{0}」？这会停止托管和自启，保留 Edge 应用。可从「已隐藏」恢复。"),display);
+                if(MessageBox.Show(win,prompt,"Trayify",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)a.HideFromList();
+            });
+            Menu(more,menu);
             var detail=(TextBlock)card.FindName("Detail");
             Action update=delegate{detail.Text=a.Profile+"   ·   "+(!a.Enabled?T("Not managed","未托管"):a.Running?T("Running","运行中"):T("Ready","已配置"));};
             update();

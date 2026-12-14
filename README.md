@@ -13,6 +13,10 @@
 
 Closing the manager keeps tray workers running. Turning off **Close to tray** restores the app, stops its worker and removes its Trayify startup entry. When auto-start is off, use **Open** in Trayify to start the worker again.
 
+## Manage the list
+
+Click **⋯** beside an app to edit its display name, stop managing it, or remove it from the list. Clearing a display name restores the original name. Removing an app stops Trayify management and its startup entry, but keeps the Edge app installed. Use **Hidden** at the top to restore it. Tray management and startup remain off until you enable them again.
+
 ## Compatibility
 
 Trayify looks for an Edge window whose title exactly matches the app name. Use unique, stable names. Edge updates, changing titles and duplicate windows can prevent matching. The overlay covers the caption close button. Alt+F4 can still close the app. Use **Hide to tray** from the tray menu if needed. Notifications depend on the site, Edge and Windows.

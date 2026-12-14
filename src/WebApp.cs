@@ -17,6 +17,27 @@ sealed class WebApp {
     public string Link { get { return Path.Combine(Folder,"Original.lnk"); } }
     public string Startup { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Trayify-"+Key+".lnk"); } }
     public bool Enabled { get { return File.Exists(Link); } }
+    public bool Hidden { get { return File.Exists(Path.Combine(Folder,"hidden")); } }
+    public string DisplayName {
+        get {
+            string path=Path.Combine(Folder,"alias.txt");
+            return File.Exists(path)?File.ReadAllText(path).Trim():Name;
+        }
+        set {
+            Directory.CreateDirectory(Folder);
+            string path=Path.Combine(Folder,"alias.txt");
+            if(string.IsNullOrWhiteSpace(value)||value.Trim()==Name)File.Delete(path);
+            else File.WriteAllText(path,value.Trim());
+        }
+    }
+    public void HideFromList(){
+        Directory.CreateDirectory(Folder);
+        if(Enabled||Auto)Disable();
+        File.WriteAllText(Path.Combine(Folder,"hidden"),"");
+    }
+    public void Restore(){
+        if(Hidden)File.Delete(Path.Combine(Folder,"hidden"));
+    }
     public bool Auto { get { return File.Exists(Startup); } }
     public string Args { get { return "--app "+Key; } }
     public static string Hash(string s) {
@@ -39,6 +60,7 @@ sealed class WebApp {
         File.WriteAllText(Path.Combine(Folder,"title.txt"),Title);
         File.WriteAllLines(Path.Combine(Folder,"info.txt"),new[]{Name,Profile,Id,Edge,IconPath});
         SaveLink(Link,Edge,EdgeArgs);
+        Restore();
     }
     void SaveLink(string path,string file,string args) {
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
@@ -56,9 +78,9 @@ sealed class WebApp {
     public void Disable() {
         Login(false);
         EventWaitHandle stop;
-        if(EventWaitHandle.TryOpenExisting(Signal(Title)+".Stop",out stop))
+        if(Enabled && EventWaitHandle.TryOpenExisting(Signal(Title)+".Stop",out stop))
             using(stop)stop.Set();
-        File.Delete(Link);
+        if(Enabled)File.Delete(Link);
     }
     public static IEnumerable<string> Entries(string folder,bool dirs,string pattern) {
         try { return dirs?Directory.GetDirectories(folder,pattern):Directory.GetFiles(folder,pattern); }
@@ -107,7 +129,7 @@ sealed class WebApp {
                 if(!apps.TryGetValue(Path.GetFileName(folder),out a)){
                     if(edge==null||!Regex.IsMatch(data[2],"^[a-p]{32}$")||data[1].IndexOfAny(Path.GetInvalidFileNameChars())>=0)continue;
                     a=new WebApp{Name=data[0],Profile=data[1],Id=data[2],Edge=edge,IconPath=data[4]};
-                    if(!a.Enabled||Path.GetFileName(folder)!=a.Key)continue;
+                    if(Path.GetFileName(folder)!=a.Key)continue;
                     apps[a.Key]=a;
                 }
                 string title=File.ReadAllText(Path.Combine(folder,"title.txt")).Trim();
