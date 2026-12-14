@@ -74,7 +74,25 @@ class Manager {
     void Guard(Action action){
         try {action();}catch(Exception e){MessageBox.Show(win,e.Message,"Trayify",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
+    void RestoreManager(){
+        if(!win.IsEnabled){
+            foreach(Window child in win.OwnedWindows)if(child.IsVisible)child.Activate();
+            return;
+        }
+        if(!win.IsVisible)win.Show();
+        if(win.WindowState==WindowState.Minimized)win.WindowState=WindowState.Normal;
+        win.Activate();
+        Guard(Refresh);
+    }
     public void Run(){
+        bool first;
+        using(var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,
+            @"Local\Trayify.Manager.Show",out first)){
+            if(!first){wake.Set();return;}
+            RunManager(wake);
+        }
+    }
+    void RunManager(System.Threading.EventWaitHandle wake){
         win=(Window)Parse(window);
         rows=(StackPanel)win.FindName("Rows");
         status=(TextBlock)win.FindName("Summary");
@@ -89,9 +107,37 @@ class Manager {
         ((TextBlock)win.FindName("Apps")).Text=T("Edge web apps","Edge 网页应用");
         ((TextBlock)win.FindName("Tray")).Text=T("Close to tray","关闭到托盘");
         ((TextBlock)win.FindName("Login")).Text=T("Start at login","开机自启");
-        ((TextBlock)win.FindName("Hint")).Text=T("Use Open to start with Trayify. Closing this window keeps your tray apps running.","通过「打开」启动托管应用。关闭管理窗口后，已启动的托盘应用会继续运行。");
+        ((TextBlock)win.FindName("Hint")).Text=T("Close to hide Trayify. Double-click its tray icon to reopen the manager.","点击 × 收起管理器，双击 Trayify 托盘图标重新打开。");
         win.Loaded+=delegate{Guard(Refresh);};
-        new Application().Run(win);
+        var app=new Application();
+        bool quitting=false;
+        app.SessionEnding+=delegate{quitting=true;};
+        win.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e){
+            if(!quitting){e.Cancel=true;win.Hide();rows.Children.Clear();}
+        };
+        using(var image=System.Drawing.Icon.ExtractAssociatedIcon(WebApp.Exe))
+        using(var menu=new System.Windows.Forms.ContextMenuStrip())
+        using(var tray=new System.Windows.Forms.NotifyIcon()){
+            menu.Items.Add(T("Open Trayify","打开 Trayify"),null,delegate{RestoreManager();});
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            menu.Items.Add(T("Exit manager","退出管理器"),null,delegate{
+                if(!win.IsEnabled){RestoreManager();return;}
+                quitting=true;
+                app.Shutdown();
+            });
+            tray.Icon=image;
+            tray.Text=T("Trayify manager","Trayify 管理器");
+            tray.ContextMenuStrip=menu;
+            tray.MouseDoubleClick+=delegate(object sender,System.Windows.Forms.MouseEventArgs e){
+                if(e.Button==System.Windows.Forms.MouseButtons.Left)RestoreManager();
+            };
+            tray.Visible=true;
+            var registration=System.Threading.ThreadPool.RegisterWaitForSingleObject(wake,delegate{
+                if(!win.Dispatcher.HasShutdownStarted)win.Dispatcher.BeginInvoke(new Action(RestoreManager));
+            },null,System.Threading.Timeout.Infinite,false);
+            try{app.Run(win);}
+            finally{registration.Unregister(null);tray.Visible=false;}
+        }
     }
     void Import(){
         var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Edge (*.lnk)|*.lnk",DereferenceLinks=false};

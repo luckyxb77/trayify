@@ -11,7 +11,7 @@
 3. Enable **Close to tray**. Click the window's **×** to hide it and double-click the tray icon to restore it. **Open** starts or restores the app.
 4. Optionally enable **Start at login**. Disable duplicate startup entries for the same app. Edge can briefly appear before hiding.
 
-Closing the manager keeps tray workers running. Turning off **Close to tray** restores the app, stops its worker and removes its Trayify startup entry. When auto-start is off, use **Open** in Trayify to start the worker again.
+Click **×** to hide the manager in the system tray. Double-click its icon or launch Trayify again to restore the same window. Right-click the manager icon and choose **Exit manager** to quit. Managed apps keep running independently. Turning off **Close to tray** restores the app, stops its worker and removes its Trayify startup entry. When auto-start is off, use **Open** in Trayify to start the worker again.
 
 ## Manage the list
 
@@ -25,6 +25,6 @@ Trayify looks for an Edge window whose title exactly matches the app name. Use u
 
 Run `.\build.ps1` in PowerShell to build `bin\Trayify.exe`. The optional legacy `setup.ps1` supports a custom title and separate per-app installation. Avoid managing the same app both ways.
 
-To remove the GUI version, turn off all managed apps, close Trayify and remove the executable and `%LOCALAPPDATA%\Trayify\Apps`. This folder contains local app shortcuts and settings. Keep it private.
+To remove the GUI version, turn off all managed apps, choose **Exit manager** from the tray and remove the executable and `%LOCALAPPDATA%\Trayify\Apps`. This folder contains local app shortcuts and settings. Keep it private.
 
 [MIT license](LICENSE)
